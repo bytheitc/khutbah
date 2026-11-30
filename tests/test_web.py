@@ -1,0 +1,42 @@
+"""The web API, without audio (transcription is exercised by hand: it needs a model download)."""
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from khutbah.quran import load  # noqa: E402
+from khutbah.web import app  # noqa: E402
+
+client = TestClient(app)
+
+
+def test_the_page_and_its_mark_are_served():
+    assert "khutbah" in client.get("/").text
+    assert client.get("/static/itc-mark.svg").status_code == 200
+    assert client.get("/api/health").json()["ok"]
+
+
+def test_a_plain_transcript():
+    r = client.post("/api/analyse", json={"text": "He recited انا اعطيناك الكوثر فصل لربك وانحر ان شانئك هو الابتر today"}).json()
+    assert r["kind"] == "text"
+    (q,) = r["quotations"]
+    assert q["ref"] == "108:1-3" and q["restored"].startswith(load().ayah(108, 1).uthmani)
+    assert [("text" in s) for s in r["segments"]] == [True, False, True]
+
+
+def test_captions_come_back_corrected_with_times():
+    srt = "1\n00:00:01,000 --> 00:00:03,000\nAllah says ان الله مع\n\n2\n00:00:03,000 --> 00:00:05,000\nالصابرين so be patient\n"
+    r = client.post("/api/analyse", json={"text": srt}).json()
+    assert r["kind"] == "captions"
+    assert r["quotations"][0]["time"] == [1.0, 5.0]
+    assert "[2:153" in r["srt"] and r["vtt"].startswith("WEBVTT")
+
+
+def test_empty_and_oversized_input_are_refused():
+    assert client.post("/api/analyse", json={"text": "   "}).status_code == 422
+    assert client.post("/api/analyse", json={"text": "x" * 600_000}).status_code == 413
+
+
+def test_unknown_job():
+    assert client.get("/api/jobs/nope").status_code == 404

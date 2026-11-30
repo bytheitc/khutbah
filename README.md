@@ -5,7 +5,7 @@
 `khutbah` finds every Qur'an quotation in a transcript, even a damaged one, identifies the exact ayat, and puts back the verified text with its reference.
 
 ```
-$ python -m khutbah annotate talk.txt
+$ khutbah annotate talk.txt
 … Allah says ﴿إِنَّآ أَعْطَيْنَٰكَ ٱلْكَوْثَرَ فَصَلِّ لِرَبِّكَ وَٱنْحَرْ إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ﴾ [108:1-3] …
 ```
 
@@ -17,20 +17,48 @@ $ python -m khutbah annotate talk.txt
 4. **Be honest.** Where a phrase occurs in more than one place (the basmala: 1:1 and 27:30; a refrain repeated 31 times in ar-Rahman) every place is reported and the quotation is marked ambiguous, never guessed.
 5. **Don't put words in the speaker's mouth.** A whole ayah is replaced with the exact Uthmani text. A partial quotation keeps what was said and gets the reference.
 
-## Try it
+## Use it
+
+**On the web.** Paste a transcript or SRT/WebVTT captions, or upload a recording. You get each quotation with its reference, the restored text, a confidence, and corrected captions to download.
+
+**From the command line.**
 
 ```sh
-uv run python -m khutbah find talk.txt          # list quotations, with confidence
-uv run python -m khutbah find talk.txt --json
-uv run python -m khutbah annotate talk.txt      # the transcript with quotations restored
-uv run pytest                                   # the tests
+pip install khutbah                              # the matcher: no dependencies
+khutbah find talk.txt                            # list quotations, with confidence (text, .srt or .vtt)
+khutbah find talk.srt --json                     # the same, as JSON, with timestamps
+khutbah annotate talk.txt                        # the transcript with quotations restored
+khutbah annotate talk.srt -o fixed.vtt           # corrected captions; the extension picks the format
+
+pip install 'khutbah[audio]'                     # adds Whisper speech recognition
+khutbah audio talk.mp3 -o talk.srt --raw         # transcribe, then correct (also keeps talk.raw.srt)
+
+pip install 'khutbah[web]'                       # adds the web app
+khutbah serve                                    # http://127.0.0.1:8000
 ```
 
-No dependencies beyond Python 3.10. Indexing the whole Qur'an takes under a second.
+**In a container.** `docker build -t khutbah . && docker run -p 8000:8000 khutbah` runs the web app with audio. The Whisper model is baked into the image: `small` by default, `--build-arg WHISPER_MODEL=medium` for better Arabic at the cost of size and speed. Limits are set by environment variables (see `khutbah/web.py`).
+
+**As a library.**
+
+```python
+from khutbah.match import Matcher
+m = Matcher()                      # index once, under a second
+for q in m.find(text):
+    print(q.ref, q.confidence, m.restored(q))
+```
+
+## Develop
+
+```sh
+uv sync --all-extras
+uv run pytest
+uv run khutbah serve
+```
 
 ## Status
 
-v0: the matcher, for transcripts in Arabic script. Not yet: transliterated Arabic ("innallaha ma'as sabirin"), timestamps (SRT/VTT in, captions out), running speech recognition itself, hadith, and an evaluation set of real khutbahs. Those are open issues, most of them part of [The First Hundred](https://bytheitc.xyz/first-hundred).
+v0.2: the matcher, captions in and out, Whisper transcription, and the web app. Whisper transcribes each segment in the language it hears, so the Arabic stays in Arabic script; small models still mishear it, and the matcher needs three exact words in a row to start a match, so a badly heard ayah can be missed. Not yet: transliterated Arabic ("innallaha ma'as sabirin"), fuzzier seeding, hadith, and an evaluation set of real khutbahs. Those are open issues, most of them part of [The First Hundred](https://bytheitc.xyz/first-hundred).
 
 ## The text
 

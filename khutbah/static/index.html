@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>khutbah · restore the Qur'an in khutbah transcripts</title>
+<meta name="description" content="Speech recognition garbles the ayat quoted in a khutbah. Paste a transcript, captions or a recording: every Qur'an quotation is found, referenced and restored to the exact text.">
+<meta name="theme-color" content="#F3EDE0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101915" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/static/itc-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #14201B; --parchment: #F3EDE0; --emerald: #0F5C4D; --gold: #B8862F; --pomegranate: #7A1F2B;
+  --bg: var(--parchment); --surface: #FBF8F1; --surface-2: #EDE5D3; --text: var(--ink); --muted: #5B6660;
+  --line: #DDD3BF; --primary: var(--emerald); --primary-ink: #FBF8F1; --accent: var(--gold);
+  --quote-bg: #E8F0EA; --quote-line: #9CC1B1; --warn: #8A5A12; --warn-bg: #F6EBD3; --danger: var(--pomegranate);
+  --radius: 14px; --radius-sm: 9px; --shadow: 0 1px 2px rgba(20,32,27,.05), 0 8px 24px -12px rgba(20,32,27,.18);
+  --ease: cubic-bezier(.2,.7,.2,1);
+  --itc-mark-disc: var(--emerald); --itc-mark-ink: var(--parchment);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101915; --surface: #16221D; --surface-2: #1D2B25; --text: #ECE6D8; --muted: #9AA79F; --line: #2A3A33;
+    --primary: #3FA28A; --primary-ink: #0C1411; --accent: #D4A24C; --quote-bg: #18302A; --quote-line: #2F6B5A;
+    --warn: #E2B25C; --warn-bg: #2E2614; --danger: #E2808C;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 28px -14px rgba(0,0,0,.6);
+    --itc-mark-disc: #3FA28A; --itc-mark-ink: #0C1411;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 16px/1.6 Manrope, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+a { color: var(--primary); text-underline-offset: 3px; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+[dir="rtl"], .ar { font-family: "Noto Naskh Arabic", "Amiri Quran", serif; }
+
+/* header */
+header.top { padding: 22px 0 0; }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+.brand svg { width: 30px; height: 30px; }
+.brand b { font: 600 20px/1 Fraunces, serif; letter-spacing: -.01em; }
+.brand .ar { font-size: 18px; color: var(--muted); }
+nav.links { display: flex; gap: 18px; font-size: 14px; }
+nav.links a { color: var(--muted); text-decoration: none; }
+nav.links a:hover { color: var(--text); }
+
+/* hero */
+.hero { padding: 56px 0 28px; }
+.hero h1 { font: 500 clamp(30px, 5vw, 46px)/1.08 Fraunces, serif; letter-spacing: -.02em; margin: 0 0 14px; max-width: 17ch; text-wrap: balance; }
+.hero p { margin: 0; color: var(--muted); max-width: 58ch; font-size: 17px; text-wrap: pretty; }
+
+/* panel + tabs */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.tabs { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.tab { flex: 0 0 auto; border: 0; background: none; padding: 8px 14px; border-radius: var(--radius-sm); color: var(--muted); font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background .15s var(--ease), color .15s var(--ease); }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.tab svg { width: 16px; height: 16px; }
+.pane { padding: 18px; }
+.pane[hidden] { display: none; }
+textarea {
+  width: 100%; min-height: 210px; resize: vertical; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--bg); padding: 14px; line-height: 1.75; font-size: 16px; unicode-bidi: plaintext;
+  transition: border-color .15s var(--ease);
+}
+textarea:focus { outline: none; border-color: var(--primary); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.row .grow { flex: 1; }
+.hint { color: var(--muted); font-size: 13px; }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); padding: 9px 15px; border-radius: 999px; cursor: pointer;
+  font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text);
+  transition: transform .12s var(--ease), background .15s var(--ease), border-color .15s var(--ease);
+}
+.btn:hover { border-color: var(--muted); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; transform: none; }
+.btn svg { width: 16px; height: 16px; }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); }
+.btn.ghost:hover { color: var(--text); }
+
+/* drop zone */
+.drop {
+  border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 38px 20px; text-align: center; cursor: pointer;
+  background: var(--bg); transition: border-color .15s var(--ease), background .15s var(--ease);
+}
+.drop:hover, .drop.over { border-color: var(--primary); background: var(--quote-bg); }
+.drop svg { width: 34px; height: 34px; color: var(--primary); }
+.drop strong { display: block; margin: 8px 0 2px; }
+.drop input { display: none; }
+
+/* progress */
+.progress { margin-top: 16px; }
+.bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .4s var(--ease); }
+.bar.indeterminate i { width: 30%; animation: slide 1.3s var(--ease) infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.progress .row { margin-top: 8px; justify-content: space-between; font-size: 14px; }
+
+/* messages */
+.msg { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px; display: flex; gap: 10px; align-items: flex-start; }
+.msg.error { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.msg.info { background: var(--warn-bg); color: var(--warn); }
+
+/* results */
+#results { padding: 36px 0 20px; }
+#results[hidden] { display: none; }
+.res-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.res-head h2 { font: 500 26px/1.2 Fraunces, serif; margin: 0; letter-spacing: -.01em; }
+.res-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.downloads { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface-2); margin-bottom: 16px; }
+.seg button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+.cards { display: grid; gap: 14px; }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 16px;
+  box-shadow: var(--shadow); animation: rise .35s var(--ease) both; scroll-margin-top: 20px;
+}
+.card.flash { animation: flash 1.2s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: var(--shadow); } }
+.card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.ref {
+  font-weight: 700; font-size: 15px; padding: 3px 11px; border-radius: 999px; background: var(--primary); color: var(--primary-ink);
+  text-decoration: none; font-variant-numeric: tabular-nums;
+}
+.ref:hover { filter: brightness(1.1); }
+.surah { font-weight: 600; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.time { font-variant-numeric: tabular-nums; }
+.conf { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.conf .bar { width: 64px; height: 6px; }
+.quran {
+  font-family: "Amiri Quran", "Noto Naskh Arabic", serif; font-size: 25px; line-height: 2.25; direction: rtl; text-align: right;
+  margin: 2px 0 10px; padding: 6px 16px; border-right: 3px solid var(--accent); background: var(--quote-bg); border-radius: var(--radius-sm);
+}
+.said { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; font-size: 14px; }
+.said dt { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.said dd { margin: 0; font-size: 17px; line-height: 1.8; }
+.said dd.ar { direction: rtl; text-align: right; }
+.alts { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.alts a { font-variant-numeric: tabular-nums; }
+
+.transcript {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; line-height: 2.1;
+  font-size: 17px; box-shadow: var(--shadow); unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.transcript mark {
+  background: var(--quote-bg); color: inherit; border-bottom: 2px solid var(--quote-line); padding: 2px 4px; border-radius: 4px;
+  cursor: pointer; font-family: "Noto Naskh Arabic", serif;
+}
+.transcript mark:hover { border-color: var(--primary); }
+.transcript sup { font: 700 11px Manrope, sans-serif; color: var(--primary); margin: 0 2px; }
+pre.captions { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; overflow: auto; max-height: 520px; font: 14px/1.7 ui-monospace, "SF Mono", Menlo, monospace; unicode-bidi: plaintext; white-space: pre-wrap; }
+
+.empty { text-align: center; padding: 44px 20px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
+.empty strong { display: block; color: var(--text); font: 500 20px Fraunces, serif; margin-bottom: 6px; }
+
+/* how it works */
+.how { padding: 56px 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 22px; }
+.how h3 { font: 600 16px Fraunces, serif; margin: 0 0 4px; }
+.how h3 span { color: var(--accent); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.how p { margin: 0; color: var(--muted); font-size: 14px; }
+
+footer { border-top: 1px solid var(--line); margin-top: 40px; padding: 22px 0 calc(28px + env(safe-area-inset-bottom)); font-size: 13px; color: var(--muted); }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+footer a { color: var(--muted); }
+
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; transition: opacity .2s var(--ease), transform .2s var(--ease); pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.spin { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 640px) {
+  .hero { padding: 36px 0 22px; }
+  nav.links { display: none; }
+  .pane { padding: 14px; }
+  .quran { font-size: 22px; padding: 4px 12px; }
+  .conf { margin-left: 0; width: 100%; }
+  .said { grid-template-columns: 1fr; }
+  .downloads .btn span.long { display: none; }
+  textarea { font-size: 16px; } /* no zoom on focus */
+}
+@media (hover: none) { .btn:hover, .drop:hover { border-color: var(--line); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="khutbah home">
+      <span id="mark" aria-hidden="true"></span>
+      <b>khutbah</b>
+      <span class="ar" lang="ar" title="khuṭbah: a sermon">خطبة</span>
+    </a>
+    <nav class="links">
+      <a href="#how">How it works</a>
+      <a href="/api/docs">API</a>
+      <a href="https://github.com/bytheitc/khutbah">Source</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Every ayah in the khutbah, quoted exactly.</h1>
+    <p>Speech recognition garbles the Arabic that matters most. Paste a transcript, drop in captions, or upload a recording. Each Qur'an quotation is found, referenced and restored to the exact text.</p>
+  </section>
+
+  <section class="panel" aria-label="Input">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-text" aria-controls="pane-text" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Transcript or captions
+      </button>
+      <button class="tab" role="tab" id="tab-audio" aria-controls="pane-audio" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        Recording
+      </button>
+    </div>
+
+    <div class="pane" id="pane-text" role="tabpanel" aria-labelledby="tab-text">
+      <textarea id="text" spellcheck="false" placeholder="Paste a transcript, or SRT / WebVTT captions. Arabic must be in Arabic script, e.g. …and Allah says ان الله مع الصابرين, so be patient." aria-label="Transcript or captions"></textarea>
+      <div class="row">
+        <button class="btn primary" id="go">Find quotations</button>
+        <label class="btn ghost" for="file-text">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3m0 0L7 8m5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          Open a file
+        </label>
+        <input type="file" id="file-text" accept=".txt,.srt,.vtt,text/plain,text/vtt" hidden>
+        <span class="grow"></span>
+        <button class="btn ghost" id="example">Try an example</button>
+      </div>
+      <div id="text-msg"></div>
+    </div>
+
+    <div class="pane" id="pane-audio" role="tabpanel" aria-labelledby="tab-audio" hidden>
+      <label class="drop" id="drop">
+        <input type="file" id="file-audio" accept="audio/*,video/*">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <strong>Drop a recording, or choose a file</strong>
+        <span class="hint" id="audio-limits">MP3, M4A, WAV or video</span>
+      </label>
+      <div id="audio-status"></div>
+      <div id="audio-msg"></div>
+    </div>
+  </section>
+
+  <section id="results" aria-live="polite" hidden></section>
+
+  <section class="how" id="how">
+    <div><h3><span>1</span>Seed</h3><p>Every run of three words that also occurs in the Qur'an marks a candidate.</p></div>
+    <div><h3><span>2</span>Align</h3><p>The words around it are aligned with the text, forgiving a misheard letter or a dropped word.</p></div>
+    <div><h3><span>3</span>Decide</h3><p>Only close matches count. Salawat and du'a, though full of Qur'anic words, are left alone.</p></div>
+    <div><h3><span>4</span>Be honest</h3><p>A phrase found in several places is shown in all of them. Partial quotes keep the speaker's words.</p></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Qur'an text: <a href="https://tanzil.net">Tanzil</a>, used verbatim under its terms. Check any restored text before you publish it.</span>
+    <span><a href="https://github.com/bytheitc/khutbah">Open source</a> · Islamic Tech Collective</span>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isArabic = s => /[؀-ۿ]/.test(s);
+let health = { audio: false };
+let last = null;
+let view = "quotes";
+
+// The surah names, for the reference chips.
+const SURAH = "Al-Fatihah|Al-Baqarah|Al-'Imran|An-Nisa'|Al-Ma'idah|Al-An'am|Al-A'raf|Al-Anfal|At-Tawbah|Yunus|Hud|Yusuf|Ar-Ra'd|Ibrahim|Al-Hijr|An-Nahl|Al-Isra'|Al-Kahf|Maryam|Ta-Ha|Al-Anbiya'|Al-Hajj|Al-Mu'minun|An-Nur|Al-Furqan|Ash-Shu'ara'|An-Naml|Al-Qasas|Al-'Ankabut|Ar-Rum|Luqman|As-Sajdah|Al-Ahzab|Saba'|Fatir|Ya-Sin|As-Saffat|Sad|Az-Zumar|Ghafir|Fussilat|Ash-Shura|Az-Zukhruf|Ad-Dukhan|Al-Jathiyah|Al-Ahqaf|Muhammad|Al-Fath|Al-Hujurat|Qaf|Adh-Dhariyat|At-Tur|An-Najm|Al-Qamar|Ar-Rahman|Al-Waqi'ah|Al-Hadid|Al-Mujadilah|Al-Hashr|Al-Mumtahanah|As-Saff|Al-Jumu'ah|Al-Munafiqun|At-Taghabun|At-Talaq|At-Tahrim|Al-Mulk|Al-Qalam|Al-Haqqah|Al-Ma'arij|Nuh|Al-Jinn|Al-Muzzammil|Al-Muddaththir|Al-Qiyamah|Al-Insan|Al-Mursalat|An-Naba'|An-Nazi'at|'Abasa|At-Takwir|Al-Infitar|Al-Mutaffifin|Al-Inshiqaq|Al-Buruj|At-Tariq|Al-A'la|Al-Ghashiyah|Al-Fajr|Al-Balad|Ash-Shams|Al-Layl|Ad-Duha|Ash-Sharh|At-Tin|Al-'Alaq|Al-Qadr|Al-Bayyinah|Az-Zalzalah|Al-'Adiyat|Al-Qari'ah|At-Takathur|Al-'Asr|Al-Humazah|Al-Fil|Quraysh|Al-Ma'un|Al-Kawthar|Al-Kafirun|An-Nasr|Al-Masad|Al-Ikhlas|Al-Falaq|An-Nas".split("|");
+const surahOf = ref => SURAH[parseInt(ref, 10) - 1] || "";
+const quranLink = ref => {
+  const m = ref.match(/^(\d+):(\d+)(?:-(?:(\d+):)?(\d+))?$/);
+  if (!m) return "#";
+  const [, s, a, s2, a2] = m;
+  return `https://quran.com/${s}/${a}${a2 && !s2 ? "-" + a2 : ""}`;
+};
+const clock = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+
+function toast(text) {
+  const t = $("#toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1800);
+}
+function message(where, kind, text) { $(where).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ""; }
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail ? (typeof body.detail === "string" ? body.detail : "the request was not accepted") : `the server answered ${r.status}`);
+  return body;
+}
+
+// --- tabs ---
+function selectTab(id) {
+  for (const t of document.querySelectorAll(".tab")) {
+    const on = t.id === id; t.setAttribute("aria-selected", on);
+    $("#" + t.getAttribute("aria-controls")).hidden = !on;
+  }
+}
+for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => selectTab(t.id));
+$(".tabs").addEventListener("keydown", e => {
+  if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const tabs = [...document.querySelectorAll(".tab")], i = tabs.indexOf(document.activeElement);
+  const n = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length]; n.focus(); selectTab(n.id);
+});
+
+// --- text ---
+const EXAMPLE = `Brothers and sisters, at the beginning of this khutbah I remind you of what Allah says: انا اعطيناك الكوثر فصل لربك وانحر ان شانئك هو الابتر. Abundance is from Him, so turn to Him in prayer.
+
+And when hardship comes, remember that ان الله مع الصابرين, Allah is with the patient. He began His book with بسم الله الرحمن الرحيم, and He tells us in Ayat al-Kursi الله لا اله الا هو الحي القيوما لا تاخذه ولا نوم له ما في السماوات وما في الارض.
+
+اللهم صل على محمد وعلى ال محمد. May Allah accept from us.`;
+$("#example").addEventListener("click", () => { $("#text").value = EXAMPLE; $("#text").focus(); analyse(); });
+$("#file-text").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 5e6) return message("#text-msg", "error", "That file is too large for a transcript.");
+  $("#text").value = await f.text(); e.target.value = ""; analyse();
+});
+$("#text").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) analyse(); });
+$("#go").addEventListener("click", analyse);
+
+async function analyse() {
+  const text = $("#text").value;
+  message("#text-msg");
+  if (!text.trim()) { message("#text-msg", "info", "Paste a transcript or captions first, or try the example."); return; }
+  const b = $("#go"); b.disabled = true; b.innerHTML = '<span class="spin"></span> Finding…';
+  try { show(await api("/api/analyse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }), "transcript"); }
+  catch (e) { message("#text-msg", "error", "Couldn't analyse that: " + e.message); }
+  finally { b.disabled = false; b.textContent = "Find quotations"; }
+}
+
+// --- audio ---
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) upload(f); });
+$("#file-audio").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) upload(f); });
+
+function progress(label, frac, detail) {
+  $("#audio-status").innerHTML = `<div class="progress"><div class="bar ${frac == null ? "indeterminate" : ""}"><i style="width:${frac == null ? 30 : Math.round(frac * 100)}%"></i></div>
+    <div class="row"><span>${esc(label)}</span><span class="hint">${esc(detail || "")}</span></div></div>`;
+}
+
+function upload(file) {
+  message("#audio-msg");
+  if (!health.audio) return message("#audio-msg", "info", "Audio transcription isn't enabled on this server. Run it yourself with the khutbah CLI, or paste captions instead.");
+  if (file.size > health.max_upload_mb * 1048576) return message("#audio-msg", "error", `That file is larger than ${health.max_upload_mb} MB.`);
+  const form = new FormData(); form.append("file", file);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/audio");
+  xhr.upload.onprogress = e => e.lengthComputable && progress("Uploading " + file.name, e.loaded / e.total, Math.round(e.loaded / e.total * 100) + "%");
+  xhr.onload = () => {
+    let body = {}; try { body = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status !== 202) { $("#audio-status").innerHTML = ""; return message("#audio-msg", "error", body.detail || "The upload failed."); }
+    poll(body.job, file.name, body.duration);
+  };
+  xhr.onerror = () => { $("#audio-status").innerHTML = ""; message("#audio-msg", "error", "The upload failed. Check your connection and try again."); };
+  progress("Uploading " + file.name, 0, "0%");
+  xhr.send(form);
+}
+
+async function poll(id, name, duration) {
+  const started = Date.now();
+  for (;;) {
+    let j;
+    try { j = await api("/api/jobs/" + id); }
+    catch (e) { $("#audio-status").innerHTML = ""; return message("#audio-msg", "error", e.message); }
+    if (j.status === "done") { $("#audio-status").innerHTML = ""; show(j.result, "captions"); toast("Transcribed " + name); return; }
+    if (j.status === "error") { $("#audio-status").innerHTML = ""; return message("#audio-msg", "error", "Transcription failed: " + j.error); }
+    if (j.status === "queued") progress("Waiting for the transcriber", null, j.queue_position ? `${j.queue_position} ahead of you` : "starting…");
+    else {
+      const f = j.progress || 0, secs = (Date.now() - started) / 1000;
+      const eta = f > 0.05 ? Math.max(0, secs / f - secs) : null;
+      progress(`Transcribing ${clock(duration)} of audio`, f || null, eta != null ? `about ${eta < 60 ? Math.ceil(eta) + "s" : Math.ceil(eta / 60) + " min"} left` : "listening…");
+    }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+}
+
+// --- results ---
+function show(data, defaultView) {
+  last = data;
+  view = "quotes";
+  render();
+  $("#results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
+
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function render() {
+  const d = last, n = d.quotations.length, amb = d.quotations.filter(q => q.alternatives.length).length;
+  const part = d.quotations.filter(q => q.partial).length;
+  const el = $("#results"); el.hidden = false;
+  const summary = n ? [`${n} quotation${n > 1 ? "s" : ""}`, part && `${part} partial`, amb && `${amb} found in more than one place`].filter(Boolean).join(" · ")
+                    : "No Qur'an quotations found";
+  const caps = d.kind !== "text";
+  el.innerHTML = `
+    <div class="res-head">
+      <div><h2>${n ? "Quotations found" : "Nothing to restore"}</h2><p>${esc(summary)}</p></div>
+      <div class="downloads">
+        <button class="btn" data-copy><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy<span class="long">&nbsp;restored text</span></button>
+        ${caps ? `<button class="btn" data-dl="srt">.srt</button><button class="btn" data-dl="vtt">.vtt</button>` : `<button class="btn" data-dl="txt">.txt</button>`}
+        <button class="btn" data-dl="json">.json</button>
+      </div>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button aria-pressed="${view === "quotes"}" data-view="quotes">Quotations</button>
+      <button aria-pressed="${view === "transcript"}" data-view="transcript">Transcript</button>
+      ${caps ? `<button aria-pressed="${view === "captions"}" data-view="captions">Captions</button>` : ""}
+    </div>
+    <div id="view"></div>`;
+  for (const b of el.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; render(); };
+  el.querySelector("[data-copy]").onclick = () => navigator.clipboard.writeText(d.annotated).then(() => toast("Copied"));
+  for (const b of el.querySelectorAll("[data-dl]")) b.onclick = () => {
+    const k = b.dataset.dl;
+    if (k === "srt") download("khutbah.srt", d.srt, "application/x-subrip");
+    if (k === "vtt") download("khutbah.vtt", d.vtt, "text/vtt");
+    if (k === "txt") download("khutbah.txt", d.annotated, "text/plain");
+    if (k === "json") download("khutbah.json", JSON.stringify(d.quotations, null, 2), "application/json");
+  };
+  const v = $("#view");
+  if (view === "quotes") v.innerHTML = n ? `<div class="cards">${d.quotations.map(card).join("")}</div>`
+    : `<div class="empty"><strong>No quotations in this text</strong>Arabic needs to be in Arabic script. Transliterated Arabic ("innallaha ma'as sabirin") isn't recognised yet.</div>`;
+  else if (view === "transcript") v.innerHTML = `<div class="transcript">${d.segments.map(s => s.text != null ? isolateArabic(esc(s.text)) + " "
+      : `<bdi><mark data-q="${s.quote}" dir="rtl" title="${esc(d.quotations[s.quote].ref)}">${esc(d.quotations[s.quote].said)}</mark></bdi><sup>${esc(d.quotations[s.quote].ref)}</sup> `).join("")}</div>`;
+  else v.innerHTML = `<pre class="captions">${esc(d.srt)}</pre>`;
+  for (const m of v.querySelectorAll("mark[data-q]")) m.onclick = () => { view = "quotes"; render(); const c = $("#q" + m.dataset.q); c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("flash"); };
+}
+
+// Runs of Arabic inside English are isolated, so they don't reorder the words around them.
+const isolateArabic = html => html.replace(/[؀-ۿ](?:[؀-ۿ\s،؛]*[؀-ۿ])?/g, m => `<bdi dir="rtl" class="ar">${m}</bdi>`);
+
+function card(q, i) {
+  const alts = q.alternatives;
+  const conf = Math.round(q.confidence * 100);
+  return `<article class="card" id="q${i}" style="animation-delay:${Math.min(i, 8) * 40}ms">
+    <div class="card-head">
+      <a class="ref" href="${quranLink(q.ref)}" target="_blank" rel="noopener">${esc(q.ref)}</a>
+      <span class="surah">${esc(surahOf(q.ref))}</span>
+      ${q.partial ? '<span class="chip" title="Part of an ayah: the speaker\'s words are kept, with the reference">partial</span>' : ""}
+      ${alts.length ? `<span class="chip warn" title="These words occur in more than one place">${alts.length + 1} places</span>` : ""}
+      ${q.time ? `<span class="chip time">${clock(q.time[0])}</span>` : ""}
+      <span class="conf" title="How closely what was said matches the text">match <span class="bar"><i style="width:${conf}%"></i></span>${conf}%</span>
+    </div>
+    ${q.restored ? `<div class="quran" lang="ar">${esc(q.restored)}</div>` : ""}
+    <dl class="said">
+      <dt>${q.restored ? "Heard" : "Said"}</dt><dd class="ar" lang="ar">${esc(q.said)}</dd>
+    </dl>
+    ${alts.length ? `<div class="alts">Also at ${alts.slice(0, 8).map(r => `<a href="${quranLink(r)}" target="_blank" rel="noopener">${esc(r)}</a>`).join(", ")}${alts.length > 8 ? ` and ${alts.length - 8} more` : ""}. The words alone can't tell which was meant.</div>` : ""}
+  </article>`;
+}
+
+// --- start ---
+fetch("/static/itc-mark.svg").then(r => r.text()).then(svg => { $("#mark").innerHTML = svg; }).catch(() => {});
+api("/api/health").then(h => {
+  health = h;
+  $("#audio-limits").textContent = h.audio ? `MP3, M4A, WAV or video · up to ${h.max_audio_minutes} min, ${h.max_upload_mb} MB` : "Not enabled on this server";
+}).catch(() => {});
+</script>
+</body>
+</html>

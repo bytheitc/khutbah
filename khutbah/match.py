@@ -222,24 +222,43 @@ class Matcher:
             chosen.append((score, cand))
         return sorted((c for _, c in chosen), key=lambda c: c.start)
 
-    def annotate(self, text: str) -> str:
-        """The transcript with each quotation replaced by the exact Uthmani text and its reference.
+    def restored(self, qt: Quotation) -> str | None:
+        """The exact Uthmani text of a whole-ayat quotation; None for a partial one."""
+        if qt.partial:
+            return None
+        (s1, a1, _), (s2, a2, _) = qt.place.start, qt.place.end
+        return " ".join(a.uthmani for a in self.quran.ayat if (s1, a1) <= (a.sura, a.aya) <= (s2, a2))
 
-        A partial quotation keeps the speaker's words, marked with the reference,
+    def render(self, qt: Quotation, raw: list[str]) -> str:
+        """What a quotation becomes in annotated text.
+
+        A whole ayah is replaced with the exact Uthmani text and its reference. A
+        partial quotation keeps the speaker's words, marked with the reference,
         because substituting a whole ayah would put words in their mouth.
         """
+        ref = qt.ref + _others(qt.alternatives)
+        text = self.restored(qt)
+        if text is None:
+            return " ".join(raw[qt.start:qt.end]) + f" [{ref}, partial]"
+        return "﴿" + text + f"﴾ [{ref}]"
+
+    def describe(self, qt: Quotation, raw: list[str]) -> dict:
+        """A quotation as plain data, for JSON."""
+        return {
+            "start": qt.start, "end": qt.end, "ref": qt.ref, "confidence": qt.confidence,
+            "partial": qt.partial, "alternatives": [a.ref for a in qt.alternatives],
+            "said": " ".join(raw[qt.start:qt.end]), "restored": self.restored(qt),
+            "rendered": self.render(qt, raw),
+        }
+
+    def annotate(self, text: str) -> str:
+        """The transcript with each quotation rendered (see ``render``)."""
         raw = tokenize(text)
         out: list[str] = []
         pos = 0
         for qt in self.find(text):
             out.extend(raw[pos:qt.start])
-            ref = qt.ref + _others(qt.alternatives)
-            if qt.partial:
-                out.append(" ".join(raw[qt.start:qt.end]) + f" [{ref}, partial]")
-            else:
-                (s1, a1, _), (s2, a2, _) = qt.place.start, qt.place.end
-                ayat = [a for a in self.quran.ayat if (s1, a1) <= (a.sura, a.aya) <= (s2, a2)]
-                out.append("﴿" + " ".join(a.uthmani for a in ayat) + f"﴾ [{ref}]")
+            out.append(self.render(qt, raw))
             pos = qt.end
         out.extend(raw[pos:])
         return " ".join(out)
