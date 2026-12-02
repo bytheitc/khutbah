@@ -2,12 +2,12 @@
 
 Run it with ``khutbah serve`` (needs the ``web`` extra; audio also needs the
 ``audio`` extra). One process, no database: recordings are transcribed one at a
-time in a background thread, and finished jobs are kept in memory for an hour.
+time in a background thread, and finished jobs are kept in memory for a day.
 
 Settings, from the environment:
 
 - ``KHUTBAH_AUDIO``: ``0`` turns audio uploads off (default: on when faster-whisper is installed)
-- ``KHUTBAH_MAX_AUDIO_MINUTES``: longest recording accepted (default 75)
+- ``KHUTBAH_MAX_AUDIO_MINUTES``: longest recording accepted (default 180)
 - ``KHUTBAH_MAX_UPLOAD_MB``: largest upload accepted (default 200)
 - ``KHUTBAH_MAX_TEXT_CHARS``: longest transcript accepted (default 500000)
 - ``KHUTBAH_WHISPER_MODEL``: see ``khutbah.transcribe``
@@ -34,10 +34,10 @@ from . import captions
 from .match import Matcher, Quotation
 
 AUDIO = os.environ.get("KHUTBAH_AUDIO", "1") != "0" and importlib.util.find_spec("faster_whisper") is not None
-MAX_AUDIO_MIN = float(os.environ.get("KHUTBAH_MAX_AUDIO_MINUTES", "75"))
+MAX_AUDIO_MIN = float(os.environ.get("KHUTBAH_MAX_AUDIO_MINUTES", "180"))
 MAX_UPLOAD = int(float(os.environ.get("KHUTBAH_MAX_UPLOAD_MB", "200")) * 1024 * 1024)
 MAX_TEXT = int(os.environ.get("KHUTBAH_MAX_TEXT_CHARS", "500000"))
-JOB_TTL = 3600
+JOB_TTL = 24 * 3600  # counted from when the job finished
 
 app = FastAPI(title="khutbah", docs_url="/api/docs", redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(resources.files("khutbah").joinpath("static"))), name="static")
@@ -122,7 +122,7 @@ _pool = ThreadPoolExecutor(max_workers=1)  # Whisper uses every core; one record
 def _sweep():
     now = time.time()
     with _jobs_lock:
-        for k in [k for k, j in _jobs.items() if now - j["created"] > JOB_TTL and j["status"] in ("done", "error")]:
+        for k in [k for k, j in _jobs.items() if j["status"] in ("done", "error") and now - j.get("finished", j["created"]) > JOB_TTL]:
             del _jobs[k]
 
 
