@@ -21,7 +21,7 @@ $ python -m khutbah annotate talk.txt
 
 ```sh
 uv run python -m khutbah find talk.txt          # list quotations, with confidence
-uv run python -m khutbah find talk.txt --json
+uv run python -m khutbah find talk.txt --json    # machine-readable: see docs/output.md
 uv run python -m khutbah annotate talk.txt      # the transcript with quotations restored
 uv run pytest                                   # the tests
 ```

@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .match import Matcher
+from .match import JSON_SCHEMA_VERSION, Matcher
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,10 +25,9 @@ def main(argv: list[str] | None = None) -> int:
     words = text.split()
     found = m.find(text)
     if args.json:
-        print(json.dumps([{
-            "start": q.start, "end": q.end, "ref": q.ref, "confidence": q.confidence, "partial": q.partial,
-            "alternatives": [a.ref for a in q.alternatives], "said": " ".join(words[q.start:q.end]),
-        } for q in found], ensure_ascii=False, indent=2))
+        print(json.dumps({"version": JSON_SCHEMA_VERSION,
+                          "quotations": [m.quotation_dict(q, words) for q in found]},
+                         ensure_ascii=False, indent=2))
         return 0
     if not found:
         print("No Qur'an quotations found.")

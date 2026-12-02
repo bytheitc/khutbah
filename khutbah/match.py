@@ -27,6 +27,10 @@ from .quran import Quran, load, normalize_word, tokenize
 
 SEED = 3
 
+# Version of the JSON output shape in docs/output.md. Bump it when a field is
+# removed or changes meaning; adding a field does not bump it.
+JSON_SCHEMA_VERSION = 1
+
 
 @dataclass(frozen=True)
 class Place:
@@ -221,6 +225,38 @@ class Matcher:
                 continue
             chosen.append((score, cand))
         return sorted((c for _, c in chosen), key=lambda c: c.start)
+
+    def quotation_dict(self, q: Quotation, words: list[str]) -> dict:
+        """q as one JSON object, in the shape docs/output.md defines.
+
+        ``simple`` is the exact matched span, word for word. ``uthmani`` is the
+        Uthmani text of the ayat the span comes from: for a whole-ayah quotation
+        that is exactly the quoted text, and for a partial one it is the whole
+        ayah the words come from — the Uthmani and simple texts do not line up
+        word for word (Uthmani joins words the simple text keeps apart, e.g.
+        «يا أيها» is one Uthmani word), so a partial span has no word-precise
+        Uthmani text. The same rule as annotate(): never substitute words the
+        speaker did not say.
+        """
+        (s1, a1, w1), (s2, a2, w2) = q.place.start, q.place.end
+        ayat = [a for a in self.quran.ayat if (s1, a1) <= (a.sura, a.aya) <= (s2, a2)]
+        simple_words: list[str] = []
+        for a in ayat:
+            ws = tokenize(a.simple)
+            lo = w1 if (a.sura, a.aya) == (s1, a1) else 0
+            hi = w2 + 1 if (a.sura, a.aya) == (s2, a2) else len(ws)
+            simple_words.extend(ws[lo:hi])
+        return {
+            "start": q.start, "end": q.end,
+            "said": " ".join(words[q.start:q.end]),
+            "ref": q.ref,
+            "ambiguous": q.ambiguous,
+            "alternatives": [a.ref for a in q.alternatives],
+            "partial": q.partial,
+            "confidence": q.confidence,
+            "simple": " ".join(simple_words),
+            "uthmani": " ".join(a.uthmani for a in ayat),
+        }
 
     def annotate(self, text: str) -> str:
         """The transcript with each quotation replaced by the exact Uthmani text and its reference.
