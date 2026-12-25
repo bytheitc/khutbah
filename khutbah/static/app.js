@@ -73,9 +73,15 @@ async function refresh(l) {
   if (!l.job || !["queued", "transcribing"].includes(l.status)) return l;
   try {
     const j = await api("/api/jobs/" + l.job);
-    if (j.status === "transcribing" && l.status !== "transcribing") l.began = Date.now();
-    Object.assign(l, { status: j.status, progress: j.progress || 0, queue: j.queue_position });
-    if (j.status === "done") Object.assign(l, { result: j.result, finished: Date.now(), duration: j.result.duration || l.duration });
+    if (j.stage === "transcribing" && l.stage !== "transcribing") Object.assign(l, { tStart: Date.now(), p0: j.progress || 0 });
+    if (j.stage === "downloading") {
+      const s = (l.dl || []).concat([[Date.now(), j.downloaded_mb || 0]]).filter(([t]) => Date.now() - t < 20000);
+      l.dl = s;
+      l.rate = s.length > 2 && s[s.length - 1][0] - s[0][0] > 4000 ? (s[s.length - 1][1] - s[0][1]) / ((s[s.length - 1][0] - s[0][0]) / 1000) : null;
+    }
+    Object.assign(l, { status: j.status, progress: j.progress || 0, queue: j.queue_position, stage: j.stage, heard: j.heard || [],
+      position: j.position || 0, downloaded_mb: j.downloaded_mb, download_mb: j.download_mb, elapsed: j.elapsed, seen: Date.now() });
+    if (j.status === "done") Object.assign(l, { result: j.result, finished: Date.now(), duration: j.result.duration || l.duration, heard: [] });
     if (j.status === "error") Object.assign(l, { error: j.error, finished: Date.now() });
   } catch (e) {
     if (e.status === 404) Object.assign(l, { status: "error", error: "The server no longer has this recording.", finished: Date.now() });
@@ -326,44 +332,66 @@ function record() {
 
 // --- 03 transcribing ----------------------------------------------------------------------
 
+// What the transcriber is doing, as the page shows it: [step, big number, sentence].
+function jobState(l, up) {
+  const ago = l.elapsed != null ? l.elapsed + (Date.now() - (l.seen || Date.now())) / 1000 : 0;
+  const pctOf = f => Math.floor(Math.min(1, f) * 100) + "%";
+  if (l.status === "uploading") return [0, pctOf(up ? up.loaded / up.total : 0), up ? `Uploading: ${(up.loaded / 1e6).toFixed(0)} of ${(up.total / 1e6).toFixed(0)} MB.` : "The upload stopped when the page closed."];
+  if (l.status === "queued") return [1, "…", l.queue ? `Waiting: ${count(l.queue, "recording is", "recordings are")} ahead of this one.` : "Starting the transcriber."];
+  if (l.stage === "downloading") {
+    const got = l.downloaded_mb || 0, of = l.download_mb ? ` of about ${l.download_mb}` : "";
+    const r = l.rate, left = r > 0 && l.download_mb ? (l.download_mb - got) / r : null;
+    const speed = r == null ? "" : r < .05 ? " The connection has stalled." : ` ${r < 1 ? Math.round(r * 1000) + " KB" : r.toFixed(1) + " MB"}/s` + (left != null ? `, about ${left < 90 ? "a minute" : left < 5400 ? Math.ceil(left / 60) + " minutes" : Math.round(left / 3600) + " hours"} left.` : ".");
+    return [1, l.download_mb ? pctOf(got / l.download_mb) : "…", `Downloading the speech model, the first time only: ${Math.round(got)}${of} MB.${speed}`];
+  }
+  if (l.stage === "loading" || !l.stage) return [1, "…", "Loading the speech model."];
+  if (l.stage === "preparing") return [1, "…", `Finding the speech in the recording. Working for ${tc(ago)}.`];
+  const p = l.progress || 0, secs = l.tStart ? (Date.now() - l.tStart) / 1000 : 0, done = p - (l.p0 || 0);
+  const left = done > .03 && secs > 5 ? secs / done * (1 - p) : null;
+  return [2, pctOf(p), "Transcribing with Whisper." + (left != null ? ` About ${left < 90 ? "a minute" : Math.ceil(left / 60) + " minutes"} left.` : "")];
+}
+
 function job(id) {
   let l = getL(id);
   if (!l) return expired();
   if (l.status === "done") { location.replace("#/l/" + id); return; }
   if (l.status === "error") return l.tooLong ? tooLong(l) : failed(l);
-  const STEPS = ["Upload", "Transcribe", "Find the ayat", "Restore the text"];
+  const STEPS = ["Upload", "Prepare", "Transcribe", "Find the ayat"];
   render(`<div class="page wrap stack" style="--gap:28px">
-    <div class="eyebrow"><span class="tag">${l.source === "record" ? "Recording" : "Upload"}</span><span class="tag" id="j-dur"></span></div>
+    <div class="eyebrow"><span class="tag">${l.source === "record" ? "Recording" : "Upload"}</span><span class="tag" id="j-dur"></span><span class="tag" id="j-time" hidden></span></div>
     <h1 class="display" style="font-size:clamp(28px,4vw,44px);overflow-wrap:anywhere">${esc(l.title)}</h1>
-    <div class="row" style="align-items:flex-end;gap:28px"><div class="pct" id="j-pct">0%</div><p class="voice" id="j-label" style="max-width:24ch"></p></div>
+    <div class="row" style="align-items:flex-end;gap:28px"><div class="pct" id="j-pct">0%</div><p class="voice" id="j-label" style="max-width:30ch" aria-live="polite"></p></div>
     <div id="j-wave"></div>
     <div class="stepper" id="j-steps"></div>
+    <section class="card heard-box" id="j-heard" hidden aria-label="Heard so far">
+      <div class="row between"><span class="mono muted"><span class="live-dot" aria-hidden="true"></span>Heard so far</span><span class="mono muted" id="j-pos"></span></div>
+      <div class="heard-lines" id="j-lines"></div>
+    </section>
     <div class="card row" style="padding:20px 24px">
       <p class="grow small muted" style="margin:0">You can leave this page and it keeps going. Find it under Lectures, on this device. ${l.status === "uploading" ? "Keep this tab open until the upload finishes." : ""}</p>
       <a class="btn" href="#/lectures">Your lectures</a>
     </div>
   </div>`);
-  let t, dead = false;
+  let t, clock, dead = false, lastLines = "";
   const draw = () => {
-    const up = uploads.get(id);
-    let stage, pct, label;
-    if (l.status === "uploading") {
-      stage = 0; pct = up ? up.loaded / up.total : 0;
-      label = up ? "Uploading the recording." : "The upload stopped when the page closed.";
-    } else if (l.status === "queued") {
-      stage = 1; pct = 0; label = l.queue ? `Waiting: ${count(l.queue, "recording", "recordings")} ahead.` : "Starting the transcriber.";
-    } else {
-      stage = 1; pct = l.progress || 0;
-      const secs = l.began ? (Date.now() - l.began) / 1000 : 0;
-      const left = pct > .04 && secs ? secs / pct - secs : null;
-      label = "Transcribing with Whisper." + (left != null ? ` About ${left < 90 ? "a minute" : Math.ceil(left / 60) + " minutes"} left.` : "");
-    }
-    $("#j-pct").textContent = Math.floor(pct * 100) + "%";
+    const [step, big, label] = jobState(l, uploads.get(id));
+    const pos = l.position || 0;
+    $("#j-pct").textContent = big;
+    $("#j-pct").classList.toggle("waiting", big === "…");
     $("#j-label").textContent = label;
     $("#j-dur").textContent = l.duration ? tc(l.duration) : l.filename || "";
     $("#j-dur").hidden = !$("#j-dur").textContent;
-    $("#j-wave").innerHTML = wave({ seed: id, bars: 140, h: 100, dim: true, playhead: stage === 1 ? pct : null, axis: l.duration ? axisFor(l.duration) : null });
-    $("#j-steps").innerHTML = STEPS.map((s, i) => `<div class="${i < stage ? "done" : i === stage ? "now" : "next"}"><b>${i + 1} ${s}</b><span>${i < stage ? "Done" : i === stage ? (i === 0 ? Math.floor(pct * 100) + "%" : "In progress") : "Waiting"}</span></div>`).join("");
+    const ago = l.elapsed != null ? l.elapsed + (Date.now() - (l.seen || Date.now())) / 1000 : null;
+    $("#j-time").hidden = ago == null; if (ago != null) $("#j-time").textContent = "Working " + tc(ago);
+    $("#j-wave").innerHTML = wave({ seed: id, bars: 140, h: 100, dim: true, spans: l.duration && pos ? [[0, pos / l.duration]] : [],
+      playhead: step === 2 && l.duration ? Math.min(1, pos / l.duration) : null, axis: l.duration ? axisFor(l.duration) : null });
+    $("#j-steps").innerHTML = STEPS.map((s, i) => `<div class="${i < step ? "done" : i === step ? "now" : "next"}"><b>${i + 1} ${s}</b><span>${i < step ? "Done" : i === step ? (i === 0 ? big : i === 2 && l.duration ? `${tc(pos)} of ${tc(l.duration)}` : "In progress") : "Waiting"}</span></div>`).join("");
+    const lines = l.heard || [];
+    $("#j-heard").hidden = !lines.length && step < 2;
+    $("#j-pos").textContent = l.duration ? `${tc(pos)} of ${tc(l.duration)}` : "";
+    const html = lines.length ? lines.map(([a, , text]) => `<p><span class="tc">${tc(a)}</span><span>${isolateArabic(esc(text))}</span></p>`).join("")
+      : `<p class="muted"><span class="tc"></span><span>Listening for the first words…</span></p>`;
+    if (html !== lastLines) { $("#j-lines").innerHTML = html; lastLines = html; }
   };
   const tick = async () => {
     if (dead) return;
@@ -377,7 +405,8 @@ function job(id) {
     t = setTimeout(tick, l.status === "uploading" ? 300 : 1500);
   };
   draw(); tick();
-  return () => { dead = true; clearTimeout(t); };
+  clock = setInterval(() => !dead && l.status === "transcribing" && draw(), 1000); // keep the elapsed time moving between polls
+  return () => { dead = true; clearTimeout(t); clearInterval(clock); };
 }
 
 // --- 04 paste -----------------------------------------------------------------------------
