@@ -11,9 +11,10 @@ from khutbah.web import app  # noqa: E402
 client = TestClient(app)
 
 
-def test_the_page_and_its_mark_are_served():
+def test_the_page_and_its_assets_are_served():
     assert "khutbah" in client.get("/").text
-    assert client.get("/static/itc-mark.svg").status_code == 200
+    for f in ("mark.svg", "app.css", "app.js"):
+        assert client.get("/static/" + f).status_code == 200
     assert client.get("/api/health").json()["ok"]
 
 

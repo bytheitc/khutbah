@@ -218,7 +218,7 @@ async def audio_route(file: UploadFile = File(...)):
 def job_route(job_id: str):
     job = _jobs.get(job_id)
     if job is None:
-        raise HTTPException(404, "no such job (finished jobs are kept for an hour)")
+        raise HTTPException(404, "no such job (finished jobs are kept for a day)")
     with _jobs_lock:
         ahead = sum(1 for j in _jobs.values() if j["status"] == "queued" and j["created"] < job["created"])
     out = {k: job.get(k) for k in ("status", "progress", "duration", "filename", "error")}
