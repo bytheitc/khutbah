@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>khutbah · every ayah, on the record</title>
+<meta name="description" content="Record the khutbah, upload a lecture, or paste a transcript. Khutbah finds every Qur'an quotation, stamps it with the time, and restores the exact text.">
+<meta name="theme-color" content="#0E0D0B">
+<link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&family=Readex+Pro:wght@300;400;500&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body data-mode="studio">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#/" aria-label="khutbah home">
+      <span class="mark" aria-hidden="true"></span>
+      <b>Khutbah</b>
+      <span class="word" lang="ar" title="khuṭbah: the address from the minbar">خطبة</span>
+    </a>
+    <nav class="links" aria-label="Main">
+      <a href="#/record" data-nav="record">Record</a>
+      <a href="#/lectures" data-nav="lectures">Lectures</a>
+      <a href="#/how" data-nav="how">How it works</a>
+      <a href="#/api" data-nav="api">API</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1"></main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <span>Qur’an text: <a href="https://tanzil.net">Tanzil</a>, used verbatim under its terms. Check any restored text before you publish it.</span>
+    <span class="mono"><a href="https://github.com/bytheitc/khutbah">Open source</a> · Islamic Tech Collective</span>
+  </div>
+</footer>
+
+<nav class="tabbar" aria-label="Sections">
+  <a href="#/record" data-nav="record"><i></i>Record</a>
+  <a href="#/lectures" data-nav="lectures"><i></i>Lectures</a>
+  <a href="#/how" data-nav="how"><i></i>Learn</a>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="pick-audio" accept="audio/*,video/*" hidden>
+<input type="file" id="pick-text" accept=".txt,.srt,.vtt,text/plain,text/vtt" hidden>
+<script src="/static/app.js"></script>
+</body>
+</html>
