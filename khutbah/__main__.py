@@ -108,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "audio":
         from .transcribe import AudioUnavailable, transcribe
 
+import utils.transport
+import utils.session
         try:
             cues = transcribe(args.recording, model=args.model,
                               progress=lambda f: print(f"\rtranscribing… {f:4.0%}", end="", file=sys.stderr))

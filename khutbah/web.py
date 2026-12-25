@@ -15,6 +15,7 @@ Settings, from the environment:
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
 import shutil
@@ -26,7 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib import resources
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -38,6 +39,7 @@ MAX_AUDIO_MIN = float(os.environ.get("KHUTBAH_MAX_AUDIO_MINUTES", "180"))
 MAX_UPLOAD = int(float(os.environ.get("KHUTBAH_MAX_UPLOAD_MB", "200")) * 1024 * 1024)
 MAX_TEXT = int(os.environ.get("KHUTBAH_MAX_TEXT_CHARS", "500000"))
 JOB_TTL = 24 * 3600  # counted from when the job finished
+HEARD_LINES = 8  # the latest lines recognised, shown while transcribing
 
 app = FastAPI(title="khutbah", docs_url="/api/docs", redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(resources.files("khutbah").joinpath("static"))), name="static")
@@ -131,12 +133,20 @@ def _run(job_id: str, path: str, workdir: str):
 
     job = _jobs[job_id]
     try:
-        job["status"] = "transcribing"
+        job["status"], job["began"] = "transcribing", time.time()
 
         def progress(f: float):
             job["progress"] = round(f, 3)
 
-        cues = transcribe(path, progress=progress)
+        def stage(name: str, **details):
+            job["stage"] = name
+            job.update(details)
+
+        def heard(c: captions.Cue):
+            job["heard"] = (job["heard"] + [[c.start, c.end, c.text]])[-HEARD_LINES:]
+            job["position"] = c.end
+
+        cues = transcribe(path, progress=progress, stage=stage, heard=heard)
         if not cues:
             raise ValueError("no speech was recognised in this recording")
         job["result"] = _from_cues(cues, matcher(), kind="audio")
@@ -155,9 +165,19 @@ class TextIn(BaseModel):
     text: str
 
 
+def _page() -> str:
+    """index.html, with app.css and app.js stamped by content so a new build is never served stale."""
+    static = resources.files("khutbah").joinpath("static")
+    page = static.joinpath("index.html").read_text(encoding="utf-8")
+    for name in ("app.css", "app.js"):
+        stamp = hashlib.sha256(static.joinpath(name).read_bytes()).hexdigest()[:10]
+        page = page.replace(f"/static/{name}", f"/static/{name}?v={stamp}")
+    return page
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return FileResponse(str(resources.files("khutbah").joinpath("static", "index.html")))
+    return HTMLResponse(_page(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/health")
@@ -209,7 +229,7 @@ async def audio_route(file: UploadFile = File(...)):
     job_id = uuid.uuid4().hex
     with _jobs_lock:
         _jobs[job_id] = {"status": "queued", "progress": 0.0, "created": time.time(), "duration": seconds,
-                         "filename": file.filename}
+                         "filename": file.filename, "stage": "queued", "heard": [], "position": 0.0}
     _pool.submit(_run, job_id, path, workdir)
     return {"job": job_id, "duration": seconds}
 
@@ -221,8 +241,11 @@ def job_route(job_id: str):
         raise HTTPException(404, "no such job (finished jobs are kept for a day)")
     with _jobs_lock:
         ahead = sum(1 for j in _jobs.values() if j["status"] == "queued" and j["created"] < job["created"])
-    out = {k: job.get(k) for k in ("status", "progress", "duration", "filename", "error")}
+    out = {k: job.get(k) for k in ("status", "progress", "duration", "filename", "error",
+                                   "stage", "heard", "position", "downloaded_mb", "download_mb")}
     out["queue_position"] = ahead if job["status"] == "queued" else 0
+    if job["status"] == "transcribing":
+        out["elapsed"] = round(time.time() - job["began"], 1)
     if job["status"] == "done":
         out["result"] = job["result"]
     return JSONResponse(out)

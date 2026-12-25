@@ -41,3 +41,19 @@ def test_empty_and_oversized_input_are_refused():
 
 def test_unknown_job():
     assert client.get("/api/jobs/nope").status_code == 404
+
+
+def test_a_running_job_reports_what_it_has_heard():
+    import time
+
+    from khutbah import web
+
+    web._jobs["running"] = {"status": "transcribing", "progress": 0.25, "created": time.time(), "began": time.time() - 30,
+                            "duration": 600.0, "filename": "x.m4a", "stage": "transcribing", "position": 150.0,
+                            "heard": [[148.0, 150.0, "ان الله مع الصابرين"]]}
+    try:
+        j = client.get("/api/jobs/running").json()
+    finally:
+        del web._jobs["running"]
+    assert j["stage"] == "transcribing" and j["position"] == 150.0
+    assert j["heard"][-1][2] == "ان الله مع الصابرين" and j["elapsed"] >= 30

@@ -186,6 +186,17 @@ a.marker:hover { filter: brightness(1.08); }
 .stepper div.next b { color: var(--muted); }
 .stepper span { font-size: 13px; color: var(--muted); }
 
+.pct.waiting { animation: breathe 1.6s var(--ease) infinite; }
+@keyframes breathe { 50% { opacity: .35; } }
+.heard-box { padding: 20px 24px; }
+.heard-lines { margin-top: 12px; max-height: 300px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.heard-lines p { margin: 0; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; font-size: 16px; line-height: 1.6; unicode-bidi: plaintext; animation: rise .35s var(--ease) both; }
+.heard-lines p:last-child { color: var(--text); }
+.heard-lines p:not(:last-child) { color: var(--muted); }
+.heard-lines .tc { color: var(--ayah); padding-top: 3px; }
+.heard-lines bdi { font-family: var(--f-quran); font-size: 19px; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--onair); margin-right: 8px; animation: blink 1.6s steps(2) infinite; vertical-align: 1px; }
+
 /* paste */
 .editor { overflow: hidden; }
 .editor .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 16px; background: var(--raised); border-bottom: 1px solid var(--line); }
